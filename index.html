@@ -3,109 +3,165 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>GPS-Kompass</title>
+    <title>GPS-Guidning</title>
     <style>
         body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background-color: #121212;
-            color: #ffffff;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: #ffffff;
+            color: #000000;
+            margin: 0;
+            padding: 20px;
             display: flex;
             flex-direction: column;
             align-items: center;
-            justify-content: center;
-            min-height: 100vh;
-            margin: 0;
-            padding: 20px;
-            box-sizing: border-box;
-            text-align: center;
         }
 
-        .card {
-            background-color: #1e1e1e;
-            padding: 30px;
-            border-radius: 15px;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
-            max-width: 400px;
+        .container {
+            max-width: 500px;
             width: 100%;
+            padding: 10px;
+            box-sizing: border-box;
         }
 
         h1 {
-            margin-top: 0;
-            color: #4caf50;
+            font-size: 1.8rem;
+            margin-bottom: 5px;
+            border-bottom: 2px solid #000000;
+            padding-bottom: 10px;
         }
 
-        .status {
-            font-size: 1.2rem;
+        .section {
             margin: 20px 0;
-            font-weight: bold;
+            padding: 15px;
+            border: 1px solid #000000;
+            border-radius: 5px;
         }
 
         .distance {
-            font-size: 3rem;
-            color: #ff9800;
-            margin: 10px 0;
+            font-size: 2.5rem;
             font-weight: bold;
+            margin: 10px 0;
         }
 
         .direction {
-            font-size: 1.5rem;
-            color: #2196f3;
-            margin-bottom: 20px;
-        }
-
-        .details {
-            font-size: 0.9rem;
-            color: #aaa;
-            text-align: left;
-            background: #2a2a2a;
-            padding: 10px;
-            border-radius: 8px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            margin-bottom: 10px;
         }
 
         button {
-            background-color: #4caf50;
-            color: white;
-            border: none;
-            padding: 12px 24px;
+            background-color: #000000;
+            color: #ffffff;
+            border: 1px solid #000000;
+            padding: 12px 20px;
             font-size: 1rem;
-            border-radius: 25px;
             cursor: pointer;
-            margin-bottom: 15px;
             width: 100%;
+            font-weight: bold;
+            margin-top: 10px;
         }
 
         button:hover {
-            background-color: #45a049;
+            background-color: #333333;
+        }
+
+        input[type="text"] {
+            width: 100%;
+            padding: 10px;
+            font-size: 1rem;
+            margin-top: 10px;
+            box-sizing: border-box;
+            border: 1px solid #000000;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        .feedback {
+            font-weight: bold;
+            margin-top: 10px;
         }
     </style>
 </head>
 <body>
 
-<div class="card">
-    <h1>Hitta Målet</h1>
-    <button onclick="startTracking()">Starta Guidning</button>
+<div class="container">
+    <h1>GPS-Äventyr</h1>
     
-    <div id="status" class="status">Klicka på start för att börja söka...</div>
-    <div id="distance" class="distance">-- m</div>
-    <div id="direction" class="direction">Riktning: --</div>
+    <div id="start-screen">
+        <p>Välkommen! Tryck på knappen nedan för att starta din guidning och aktivera GPS:en.</p>
+        <button onclick="startTracking()">Starta Guidningen</button>
+    </div>
 
-    <div class="details">
-        <strong>Mål:</strong> <span id="target-coords">Laddar...</span><br>
-        <strong>Din position:</strong> <span id="current-coords">--</span><br>
-        <strong>Noggrannhet:</strong> <span id="accuracy">--</span>
+    <div id="navigation-screen" class="hidden">
+        <h2>Kontroll <span id="current-stage-num">1</span> av <span id="total-stages-num">X</span></h2>
+        <p id="status-text">Söker GPS-signal...</p>
+        
+        <div class="distance" id="distance-display">-- m</div>
+        <div class="direction" id="direction-display">Riktning: --</div>
+    </div>
+
+    <div id="question-screen" class="hidden" class="section">
+        <div style="border: 2px dashed #000000; padding: 15px; margin-top: 20px;">
+            <h3>📍 Du har nått positionen!</h3>
+            <p><strong>Fråga:</strong></p>
+            <p id="question-text">Här hamnar frågan...</p>
+            
+            <input type="text" id="answer-input" placeholder="Skriv ditt svar här...">
+            <button onclick="checkAnswer()">Skicka svar</button>
+            <div id="feedback-text" class="feedback"></div>
+        </div>
+    </div>
+
+    <div id="end-screen" class="hidden">
+        <h2>🎉 Snyggt jobbat!</h2>
+        <p>Du har klarat av alla positioner och svarat på alla frågor!</p>
     </div>
 </div>
 
 <script>
-    // --- STÄLL IN DITT MÅL HÄR ---
-    // Just nu inställt på Polhemskolan som exempel
-    const TARGET_LAT = 55.702615338481756; 
-    const TARGET_LON = 13.178026995187476;
-    const ARRIVAL_THRESHOLD_METERS = 10; // Hur nära man ska vara för att vara "framme"
+    // =========================================================================
+    // VEKTORER (ARRAYS) FÖR POSITIONER OCH FRÅGOR
+    // Lägg till hur många du vill. Koordinaterna nedan är exempel (Stockholm).
+    // =========================================================================
+    
+const STAGES = [
+        {
+            // Position 1: Parkeringen/Framsidan mot Trollebergsvägen
+            lat: 55.70425, 
+            lon: 13.18182,
+            question: "Lös ekvationen x² - 6x + 9 = 0. Vad blir x?",
+            correctAnswer: "3"
+        },
+        {
+            // Position 2: Skolgården/Innergården vid huvudbyggnaderna
+            lat: 55.70362, 
+            lon: 13.18245,
+            question: "En rät linje går genom punkterna (0, 2) and (2, 8). Vilket k-värde (lutning) har linjen?",
+            correctAnswer: "3"
+        },
+        {
+            // Position 3: Grönområdet/Idrottsplatsen söder om skolan (mot stadsparken)
+            lat: 55.70285, 
+            lon: 13.18310,
+            question: "Förenkla uttrycket (x + 4)(x - 4) - x². Vad blir det kvarvarande konstanta värdet?",
+            correctAnswer: "-16"
+        }
+    ];
 
-    document.getElementById('target-coords').innerText = `${TARGET_LAT.toFixed(5)}, ${TARGET_LON.toFixed(5)}`;
+    const ARRIVAL_THRESHOLD_METERS = 15; // Hur nära målet (i meter) man måste vara för att låsa upp frågan
 
+    // =========================================================================
+    // LOGIK (Rör inte om du inte vill ändra hur spelet fungerar)
+    // =========================================================================
+    
+    let currentStageIndex = 0;
     let watchId = null;
+    let isAtPosition = false;
+
+    // Uppdatera totalt antal kontroller i texten direkt
+    document.getElementById('total-stages-num').innerText = STAGES.length;
 
     function startTracking() {
         if (!navigator.geolocation) {
@@ -113,14 +169,16 @@
             return;
         }
 
-        document.getElementById('status').innerText = "Söker GPS-signal...";
+        // Byt skärmar
+        document.getElementById('start-screen').classList.add('hidden');
+        document.getElementById('navigation-screen').classList.remove('hidden');
 
-        // Startar kontinuerlig avläsning av positionen
+        // Starta GPS-bevakning
         watchId = navigator.geolocation.watchPosition(
             successPosition, 
             errorPosition, 
             {
-                enableHighAccuracy: true, // Tvingar mobilen att använda riktig GPS och inte bara wifi
+                enableHighAccuracy: true,
                 timeout: 10000,
                 maximumAge: 0
             }
@@ -130,86 +188,111 @@
     function successPosition(position) {
         const myLat = position.coords.latitude;
         const myLon = position.coords.longitude;
-        const accuracy = position.coords.accuracy;
-
-        document.getElementById('current-coords').innerText = `${myLat.toFixed(5)}, ${myLon.toFixed(5)}`;
-        document.getElementById('accuracy').innerText = `+/- ${Math.round(accuracy)} meter`;
-
-        // Räkna ut avstånd
-        const distance = calculateDistance(myLat, myLon, TARGET_LAT, TARGET_LON);
         
-        // Räkna ut kompassriktning (bäring) från dig till målet
-        const bearing = calculateBearing(myLat, myLon, TARGET_LAT, TARGET_LON);
+        // Hämta nuvarande måls koordinater
+        const targetLat = STAGES[currentStageIndex].lat;
+        const targetLon = STAGES[currentStageIndex].lon;
+
+        // Räkna ut avstånd och riktning
+        const distance = calculateDistance(myLat, myLon, targetLat, targetLon);
+        const bearing = calculateBearing(myLat, myLon, targetLat, targetLon);
         const compassDirection = getCompassDirection(bearing);
 
-        // Uppdatera gränssnittet
-        if (distance <= ARRIVAL_THRESHOLD_METERS) {
-            document.getElementById('status').innerText = "🎉 Du är framme!";
-            document.getElementById('status').style.color = "#4caf50";
-            document.getElementById('distance').innerText = "0 m";
-            document.getElementById('direction').innerText = "Du har nått målet!";
-            
-            // Valfritt: Vibrera mobilen om webbläsaren tillåter det
-            if (navigator.vibrate) navigator.vibrate([500, 250, 500]);
+        document.getElementById('status-text').innerText = "GPS-signal mottagen. Gå mot målet.";
+
+        // Uppdatera avståndsskärmen
+        if (distance > 1000) {
+            document.getElementById('distance-display').innerText = `${(distance / 1000).toFixed(2)} km`;
         } else {
-            document.getElementById('status').innerText = "Rör på dig för att uppdatera...";
-            document.getElementById('status').style.color = "#ffffff";
-            
-            if (distance > 1000) {
-                document.getElementById('distance').innerText = `${(distance / 1000).toFixed(2)} km`;
-            } else {
-                document.getElementById('distance').innerText = `${Math.round(distance)} m`;
-            }
-            
-            document.getElementById('direction').innerText = `Gå mot: ${compassDirection} (${Math.round(bearing)}°)`;
+            document.getElementById('distance-display').innerText = `${Math.round(distance)} m`;
+        }
+        document.getElementById('direction-display').innerText = `Riktning: ${compassDirection}`;
+
+        // Kolla om vi är framme vid nuvarande checkpoint
+        if (distance <= ARRIVAL_THRESHOLD_METERS && !isAtPosition) {
+            isAtPosition = true;
+            showQuestion();
+        }
+    }
+
+    function showQuestion() {
+        // Visa fråge-rutan och fyll i frågan från vektorn
+        document.getElementById('question-screen').classList.remove('hidden');
+        document.getElementById('question-text').innerText = STAGES[currentStageIndex].question;
+        document.getElementById('feedback-text').innerText = "";
+        document.getElementById('answer-input').value = "";
+        
+        if (navigator.vibrate) navigator.vibrate([300, 100, 300]); // Vibrera mobilen
+    }
+
+    function checkAnswer() {
+        const userAnswer = document.getElementById('answer-input').value.trim().toLowerCase();
+        const correctAnswer = STAGES[currentStageIndex].correctAnswer.trim().toLowerCase();
+
+        if (userAnswer === correctAnswer) {
+            document.getElementById('feedback-text').innerText = "Rätt svar! Laddar nästa position...";
+            document.getElementById('feedback-text').style.color = "green";
+
+            // Vänta 2 sekunder, gå sedan till nästa steg
+            setTimeout(() => {
+                nextStage();
+            }, 2000);
+        } else {
+            document.getElementById('feedback-text').innerText = "Fel svar, försök igen!";
+            document.getElementById('feedback-text').style.color = "red";
+        }
+    }
+
+    function nextStage() {
+        currentStageIndex++;
+        isAtPosition = false;
+        
+        // Dölj frågerutan igen
+        document.getElementById('question-screen').classList.add('hidden');
+
+        // Kolla om spelet är slut
+        if (currentStageIndex >= STAGES.length) {
+            // Slut på banan!
+            navigator.geolocation.clearWatch(watchId); // Stäng av GPS
+            document.getElementById('navigation-screen').classList.add('hidden');
+            document.getElementById('end-screen').classList.remove('hidden');
+        } else {
+            // Uppdatera numret på skärmen för nästa kontroll
+            document.getElementById('current-stage-num').innerText = currentStageIndex + 1;
+            document.getElementById('distance-display').innerText = "-- m";
+            document.getElementById('direction-display').innerText = "Riktning: Beräknar...";
         }
     }
 
     function errorPosition(error) {
-        let errorMsg = "Kunde inte hämta position.";
-        if (error.code === 1) errorMsg = "Du måste tillåta GPS-åtkomst i webbläsaren.";
-        if (error.code === 2) errorMsg = "GPS-signalen är inte tillgänglig.";
-        if (error.code === 3) errorMsg = "Tog för lång tid att hitta position.";
-        
-        document.getElementById('status').innerText = errorMsg;
-        document.getElementById('status').style.color = "#f44336";
+        document.getElementById('status-text').innerText = "Kunde inte uppdatera position. Kontrollera din GPS.";
     }
 
-    // Haversine-formeln för att räkna ut avstånd på en sfär (jorden)
+    // Matematik för avstånd (Haversine)
     function calculateDistance(lat1, lon1, lat2, lon2) {
-        const R = 6371e3; // Jordens radie i meter
+        const R = 6371e3; 
         const phi1 = lat1 * Math.PI / 180;
         const phi2 = lat2 * Math.PI / 180;
         const deltaPhi = (lat2 - lat1) * Math.PI / 180;
         const deltaLambda = (lon2 - lon1) * Math.PI / 180;
-
         const a = Math.sin(deltaPhi / 2) * Math.sin(deltaPhi / 2) +
-                  Math.cos(phi1) * Math.cos(phi2) *
-                  Math.sin(deltaLambda / 2) * Math.sin(deltaLambda / 2);
-        const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-
-        return R * c; // Avstånd i meter
+                  Math.cos(phi1) * Math.cos(phi2) * Math.sin(deltaLambda / 2) * Math.sin(deltaLambda / 2);
+        return R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
     }
 
-    // Räknar ut bäring (grader från nordpilen, medurs) från nuvarande position till målet
+    // Matematik för kompassbäring
     function calculateBearing(lat1, lon1, lat2, lon2) {
         const phi1 = lat1 * Math.PI / 180;
         const phi2 = lat2 * Math.PI / 180;
         const deltaLambda = (lon2 - lon1) * Math.PI / 180;
-
         const y = Math.sin(deltaLambda) * Math.cos(phi2);
-        const x = Math.cos(phi1) * Math.sin(phi2) -
-                  Math.sin(phi1) * Math.cos(phi2) * Math.cos(deltaLambda);
-        
-        let bearing = Math.atan2(y, x) * 180 / Math.PI;
-        return (bearing + 360) % 360; // Normalisera till 0-360 grader
+        const x = Math.cos(phi1) * Math.sin(phi2) - Math.sin(phi1) * Math.cos(phi2) * Math.cos(deltaLambda);
+        return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
     }
 
-    // Gör om grader till väderstreck
     function getCompassDirection(bearing) {
         const directions = ['Nord (↑)', 'Nordost (↗)', 'Öst (→)', 'Sydost (↘)', 'Syd (↓)', 'Sydväst (↙)', 'Väst (←)', 'Nordväst (↖)'];
-        const index = Math.round(bearing / 45) % 8;
-        return directions[index];
+        return directions[Math.round(bearing / 45) % 8];
     }
 </script>
 
